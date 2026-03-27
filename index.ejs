@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Student Records API</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Clash+Display:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #050507;
+  --surface:  #0c0d12;
+  --card:     #10111a;
+  --panel:    #13151f;
+  --border:   rgba(255,255,255,0.06);
+  --border2:  rgba(255,255,255,0.1);
+  --cyan:     #00f5d4;
+  --blue:     #4d9fff;
+  --violet:   #a78bfa;
+  --green:    #22d3a0;
+  --red:      #ff5572;
+  --yellow:   #fbbf24;
+  --orange:   #fb923c;
+  --text:     #e2e8f5;
+  --muted:    #4a5270;
+  --muted2:   #8892b0;
+  --mono:     'JetBrains Mono', monospace;
+  --display:  'Clash Display', 'Syne', sans-serif;
+  --radius:   12px;
+  --glow-cyan: 0 0 20px rgba(0,245,212,0.15);
+  --glow-blue: 0 0 20px rgba(77,159,255,0.15);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--mono);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── Noise texture overlay ──────────────────── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0;opacity:0.5;
+}
+
+/* ── Glowing grid ───────────────────────────── */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,245,212,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,212,0.025) 1px, transparent 1px);
+  background-size:48px 48px;
+  pointer-events:none;z-index:0;
+}
+
+.wrap{max-width:1360px;margin:0 auto;padding:0 32px;position:relative;z-index:1;}
+
+/* ── Header ─────────────────────────────────── */
+header{
+  padding:32px 0 28px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:48px;
+  position:sticky;top:0;
+  background:rgba(5,5,7,0.92);
+  backdrop-filter:blur(20px);
+  z-index:100;
+}
+.header-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;}
+.logo-group{display:flex;align-items:center;gap:14px;}
+.logo-dot{
+  width:38px;height:38px;border-radius:10px;
+  background:linear-gradient(135deg,var(--violet),var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;box-shadow:var(--glow-cyan);
+  flex-shrink:0;
+}
+.logo-text{font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-0.5px;}
+.logo-text span{color:var(--cyan);}
+.server-status{
+  display:flex;align-items:center;gap:10px;
+  font-size:12px;color:var(--muted2);
+}
+.status-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 8px var(--green);
+  animation:pulse 2s ease infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+.base-url{
+  font-family:var(--mono);font-size:12px;
+  color:var(--cyan);
+  background:rgba(0,245,212,0.06);
+  border:1px solid rgba(0,245,212,0.12);
+  padding:6px 14px;border-radius:6px;
+  letter-spacing:0.3px;
+}
+
+/* ── Layout ─────────────────────────────────── */
+.layout{display:grid;grid-template-columns:280px 1fr 380px;gap:24px;align-items:start;}
+@media(max-width:1100px){.layout{grid-template-columns:240px 1fr;}}
+@media(max-width:780px){.layout{grid-template-columns:1fr;}}
+
+/* ── Sidebar ─────────────────────────────────── */
+.sidebar{
+  position:sticky;top:116px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  overflow:hidden;
+}
+.sidebar-header{
+  padding:16px 18px;
+  border-bottom:1px solid var(--border);
+  font-size:10px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--muted);
+  font-weight:600;
+}
+.endpoint-list{padding:8px;}
+.ep-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:8px;
+  cursor:pointer;
+  transition:background 0.15s;
+  font-size:13px;
+}
+.ep-item:hover,.ep-item.active{background:rgba(255,255,255,0.05);}
+.ep-item.active .ep-method{opacity:1;}
+.ep-method{
+  font-size:10px;font-weight:700;
+  padding:2px 7px;border-radius:4px;
+  letter-spacing:0.5px;min-width:50px;text-align:center;
+  opacity:0.75;
+  transition:opacity 0.15s;
+}
+.GET   {background:rgba(34,211,160,0.15);color:var(--green);}
+.POST  {background:rgba(77,159,255,0.15);color:var(--blue);}
+.PATCH {background:rgba(251,191,36,0.15);color:var(--yellow);}
+.DELETE{background:rgba(255,85,114,0.15);color:var(--red);}
+.ep-path{color:var(--muted2);font-size:12px;}
+
+/* ── Main content ───────────────────────────── */
+.main{}
+.section-label{
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);font-weight:600;margin-bottom:16px;
+}
+
+/* ── Cards ──────────────────────────────────── */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  overflow:hidden;
+  margin-bottom:20px;
+  transition:border-color 0.2s;
+}
+.card:hover{border-color:var(--border2);}
+.card.active-card{border-color:rgba(0,245,212,0.25);box-shadow:var(--glow-cyan);}
+
+.card-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 22px;cursor:pointer;
+  border-bottom:1px solid transparent;
+  transition:border-color 0.2s;
+  gap:12px;
+}
+.card.open .card-header{border-bottom-color:var(--border);}
+.card-left{display:flex;align-items:center;gap:12px;}
+.method-badge{
+  font-size:11px;font-weight:700;
+  padding:4px 10px;border-radius:6px;
+  letter-spacing:0.8px;min-width:58px;text-align:center;
+  font-family:var(--mono);
+}
+.card-path{font-family:var(--mono);font-size:14px;color:var(--text);}
+.card-desc{font-size:12px;color:var(--muted2);flex:1;}
+.chevron{
+  color:var(--muted);font-size:12px;
+  transition:transform 0.25s;
+}
+.card.open .chevron{transform:rotate(180deg);}
+
+.card-body{
+  display:none;padding:22px;
+}
+.card.open .card-body{display:block;}
+
+/* ── Form Controls ──────────────────────────── */
+.field-group{margin-bottom:16px;}
+.field-label{
+  display:block;font-size:11px;
+  color:var(--muted2);margin-bottom:6px;
+  letter-spacing:0.5px;
+}
+.field-label .req{color:var(--red);margin-left:3px;}
+input,select,textarea{
+  width:100%;
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:8px;
+  color:var(--text);
+  font-family:var(--mono);
+  font-size:13px;
+  padding:10px 14px;
+  outline:none;
+  transition:border-color 0.2s, box-shadow 0.2s;
+}
+input:focus,select:focus,textarea:focus{
+  border-color:rgba(0,245,212,0.4);
+  box-shadow:0 0 0 3px rgba(0,245,212,0.07);
+}
+select option{background:var(--surface);}
+textarea{resize:vertical;min-height:80px;}
+.hint{font-size:11px;color:var(--muted);margin-top:4px;}
+
+.fields-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:600px){.fields-row{grid-template-columns:1fr;}}
+
+/* ── Buttons ─────────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:10px 20px;border-radius:8px;
+  font-family:var(--mono);font-size:13px;font-weight:600;
+  cursor:pointer;border:none;
+  transition:all 0.18s;letter-spacing:0.3px;
+}
+.btn-primary{
+  background:var(--cyan);color:#050507;
+  box-shadow:0 0 0 0 rgba(0,245,212,0.4);
+}
+.btn-primary:hover{
+  background:#00dfc0;
+  box-shadow:0 0 20px rgba(0,245,212,0.3);
+  transform:translateY(-1px);
+}
+.btn-primary:active{transform:translateY(0);}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-danger:hover{background:#ff3355;box-shadow:0 0 16px rgba(255,85,114,0.3);}
+.btn-yellow{background:var(--yellow);color:#050507;}
+.btn-yellow:hover{background:#f5b21a;box-shadow:0 0 16px rgba(251,191,36,0.3);}
+.btn-blue{background:var(--blue);color:#fff;}
+.btn-blue:hover{box-shadow:0 0 16px rgba(77,159,255,0.3);}
+.btn-ghost{
+  background:transparent;color:var(--muted2);
+  border:1px solid var(--border2);
+}
+.btn-ghost:hover{background:rgba(255,255,255,0.05);color:var(--text);}
+.btn-sm{padding:7px 14px;font-size:12px;}
+.btn:disabled{opacity:0.4;cursor:not-allowed;transform:none!important;box-shadow:none!important;}
+
+.btn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;}
+
+/* ── Terminal / Response Panel ──────────────── */
+.terminal{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  overflow:hidden;
+  position:sticky;top:116px;
+  max-height:calc(100vh - 150px);
+  display:flex;flex-direction:column;
+}
+.terminal-topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 18px;
+  background:var(--panel);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.terminal-dots{display:flex;gap:6px;}
+.dot{width:12px;height:12px;border-radius:50%;}
+.dot-r{background:#ff5f57;}
+.dot-y{background:#febc2e;}
+.dot-g{background:#28c840;}
+.terminal-title{
+  font-size:11px;color:var(--muted2);
+  letter-spacing:0.8px;
+}
+.terminal-actions{display:flex;gap:8px;}
+
+.terminal-tabs{
+  display:flex;gap:0;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  flex-shrink:0;
+}
+.tab{
+  padding:10px 18px;font-size:12px;
+  color:var(--muted);cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:all 0.15s;
+  white-space:nowrap;
+}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+
+.terminal-body{
+  padding:20px;
+  overflow-y:auto;
+  flex:1;
+  font-size:12.5px;
+  line-height:1.7;
+}
+
+/* Response display */
+.response-block{
+  animation:fadeIn 0.25s ease;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+.res-meta{
+  display:flex;align-items:center;gap:10px;
+  margin-bottom:14px;flex-wrap:wrap;
+}
+.status-chip{
+  font-size:12px;font-weight:700;
+  padding:3px 10px;border-radius:5px;
+  font-family:var(--mono);
+}
+.s2xx{background:rgba(34,211,160,0.15);color:var(--green);}
+.s4xx{background:rgba(255,85,114,0.15);color:var(--red);}
+.s5xx{background:rgba(251,191,36,0.15);color:var(--yellow);}
+
+.req-line{
+  font-size:11px;color:var(--muted2);
+  font-family:var(--mono);
+}
+.curl-box{
+  background:rgba(0,0,0,0.3);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:12px 16px;
+  margin-bottom:14px;
+  font-size:11.5px;
+  color:var(--violet);
+  overflow-x:auto;
+  white-space:pre;
+}
+.json-output{
+  background:rgba(0,0,0,0.35);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:16px;
+  overflow:auto;
+  font-size:12px;
+  line-height:1.6;
+}
+/* JSON syntax coloring */
+.j-key{color:#79c0ff;}
+.j-str{color:#a5d6ff;}
+.j-num{color:var(--green);}
+.j-bool{color:var(--orange);}
+.j-null{color:var(--muted2);}
+.j-op{color:var(--muted2);}
+
+.empty-terminal{
+  text-align:center;padding:60px 20px;
+  color:var(--muted);
+}
+.empty-terminal .big-icon{font-size:40px;margin-bottom:12px;opacity:0.5;}
+.empty-terminal p{font-size:12px;line-height:1.7;}
+
+.loading-bar{
+  height:2px;background:linear-gradient(90deg,var(--cyan),var(--violet));
+  border-radius:1px;margin-bottom:16px;
+  animation:slide 0.7s ease;
+  transform-origin:left;
+}
+@keyframes slide{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+
+/* Student table in GET all */
+.student-table{width:100%;border-collapse:collapse;font-size:12px;}
+.student-table th{
+  text-align:left;padding:8px 12px;
+  color:var(--muted);font-size:10px;letter-spacing:1px;
+  text-transform:uppercase;border-bottom:1px solid var(--border);
+  font-weight:600;
+}
+.student-table td{
+  padding:10px 12px;
+  border-bottom:1px solid rgba(255,255,255,0.03);
+  vertical-align:middle;
+}
+.student-table tr:last-child td{border:none;}
+.student-table tr:hover td{background:rgba(255,255,255,0.02);}
+.id-chip{
+  font-family:var(--mono);font-size:11px;
+  color:var(--cyan);background:rgba(0,245,212,0.08);
+  padding:2px 7px;border-radius:4px;
+}
+.year-chip{
+  font-size:11px;
+  padding:2px 8px;border-radius:4px;
+  background:rgba(167,139,250,0.12);color:var(--violet);
+  font-weight:600;
+}
+
+/* History log */
+.history-log{display:flex;flex-direction:column;gap:10px;}
+.log-entry{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:8px;
+  background:rgba(0,0,0,0.2);
+  border:1px solid var(--border);
+  cursor:pointer;
+  transition:border-color 0.15s;
+  font-size:12px;
+}
+.log-entry:hover{border-color:var(--border2);}
+.log-ts{color:var(--muted);font-size:10px;min-width:55px;}
+.log-m{font-size:10px;font-weight:700;min-width:46px;text-align:center;padding:2px 5px;border-radius:3px;}
+.log-p{color:var(--muted2);flex:1;}
+.log-s{font-weight:700;font-size:11px;}
+
+/* Notification */
+.notif{
+  position:fixed;bottom:28px;right:28px;
+  padding:12px 20px;border-radius:10px;
+  font-size:13px;font-weight:600;
+  z-index:9999;
+  animation:notifIn 0.3s ease, notifOut 0.3s ease 2.2s forwards;
+  display:flex;align-items:center;gap:8px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+}
+.notif-success{background:var(--green);color:#050507;}
+.notif-error  {background:var(--red);  color:#fff;}
+@keyframes notifIn {from{transform:translateY(20px);opacity:0;}to{transform:none;opacity:1;}}
+@keyframes notifOut{from{opacity:1;}to{opacity:0;transform:translateY(10px);}}
+
+/* Students list panel */
+.students-panel{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:18px;margin-bottom:20px;
+}
+.sp-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:14px;
+}
+.sp-title{font-size:13px;font-weight:600;color:var(--muted2);}
+.sp-count{
+  font-size:11px;color:var(--cyan);
+  background:rgba(0,245,212,0.08);
+  padding:2px 8px;border-radius:4px;
+}
+.sp-list{display:flex;flex-direction:column;gap:6px;}
+.sp-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:8px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  font-size:12px;
+  cursor:pointer;
+  transition:border-color 0.15s,background 0.15s;
+}
+.sp-item:hover{border-color:rgba(0,245,212,0.2);background:rgba(0,245,212,0.03);}
+.sp-id{color:var(--cyan);font-size:11px;min-width:44px;}
+.sp-name{flex:1;color:var(--text);}
+.sp-branch{color:var(--muted2);font-size:11px;flex:1;}
+.sp-year{color:var(--violet);font-size:11px;font-weight:700;}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);}
+
+/* Responsive */
+@media(max-width:1100px){
+  .terminal{position:relative;top:0;max-height:none;}
+}
+@media(max-width:780px){
+  .wrap{padding:0 16px;}
+  header{padding:20px 0 16px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="header-inner">
+      <div class="logo-group">
+        <div class="logo-dot">🎓</div>
+        <div>
+          <div class="logo-text">Student<span>Records</span> API</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:1px;">v1.0 · REST · JSON</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div class="base-url">http://localhost:<%= PORT %></div>
+        <div class="server-status">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">Server Active</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" style="padding-bottom:60px;">
+<div class="layout">
+
+<!-- ── Sidebar ──────────────────────────────── -->
+<aside>
+  <div class="sidebar">
+    <div class="sidebar-header">Endpoints</div>
+    <div class="endpoint-list" id="sidebarList">
+      <div class="ep-item" data-target="getAllStudents">
+        <span class="ep-method GET">GET</span>
+        <span class="ep-path">/students</span>
+      </div>
+      <div class="ep-item" data-target="getStudent">
+        <span class="ep-method GET">GET</span>
+        <span class="ep-path">/students/:id</span>
+      </div>
+      <div class="ep-item" data-target="postStudent">
+        <span class="ep-method POST">POST</span>
+        <span class="ep-path">/students</span>
+      </div>
+      <div class="ep-item" data-target="patchStudent">
+        <span class="ep-method PATCH">PATCH</span>
+        <span class="ep-path">/students/:id</span>
+      </div>
+      <div class="ep-item" data-target="deleteStudent">
+        <span class="ep-method DELETE">DELETE</span>
+        <span class="ep-path">/students/:id</span>
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--border);padding:14px 18px;">
+      <div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-weight:600;">Quick Stats</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--muted2);">Total Records</span>
+          <span id="statCount" style="color:var(--cyan);font-weight:700;">5</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--muted2);">Requests Made</span>
+          <span id="statReqs" style="color:var(--violet);font-weight:700;">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--muted2);">Last Method</span>
+          <span id="statMethod" style="color:var(--yellow);font-weight:700;">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Students quick-view -->
+  <div class="students-panel" style="margin-top:16px;">
+    <div class="sp-header">
+      <span class="sp-title">Live Records</span>
+      <span class="sp-count" id="liveCount">5 students</span>
+    </div>
+    <div class="sp-list" id="liveList"></div>
+  </div>
+</aside>
+
+<!-- ── Main ──────────────────────────────────── -->
+<main class="main">
+
+  <!-- GET ALL -->
+  <div class="card open" id="getAllStudents">
+    <div class="card-header" onclick="toggleCard('getAllStudents')">
+      <div class="card-left">
+        <span class="method-badge GET">GET</span>
+        <span class="card-path">/students</span>
+      </div>
+      <span class="card-desc">Fetch all students</span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <div style="font-size:12px;color:var(--muted2);margin-bottom:16px;">
+        Returns all student records. Optional query filters below.
+      </div>
+      <div class="fields-row">
+        <div class="field-group">
+          <label class="field-label">?branch <span style="color:var(--muted)">(optional)</span></label>
+          <input type="text" id="ga_branch" placeholder="e.g. Computer Science"/>
+        </div>
+        <div class="field-group">
+          <label class="field-label">?year <span style="color:var(--muted)">(optional)</span></label>
+          <select id="ga_year">
+            <option value="">All Years</option>
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">?search <span style="color:var(--muted)">(optional)</span></label>
+        <input type="text" id="ga_search" placeholder="Search by name..."/>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="execGetAll()">▶ Run Request</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearFields('ga')">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GET ONE -->
+  <div class="card" id="getStudent">
+    <div class="card-header" onclick="toggleCard('getStudent')">
+      <div class="card-left">
+        <span class="method-badge GET">GET</span>
+        <span class="card-path">/students/<span style="color:var(--cyan);">:id</span></span>
+      </div>
+      <span class="card-desc">Fetch one student</span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <div class="field-group">
+        <label class="field-label">Student ID <span class="req">*</span></label>
+        <input type="text" id="gs_id" placeholder="e.g. s-001"/>
+        <div class="hint">Click any student in "Live Records" to auto-fill.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="execGetOne()">▶ Run Request</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST -->
+  <div class="card" id="postStudent">
+    <div class="card-header" onclick="toggleCard('postStudent')">
+      <div class="card-left">
+        <span class="method-badge POST">POST</span>
+        <span class="card-path">/students</span>
+      </div>
+      <span class="card-desc">Add a new student</span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <div class="fields-row">
+        <div class="field-group">
+          <label class="field-label">Name <span class="req">*</span></label>
+          <input type="text" id="p_name" placeholder="e.g. Ananya Rao"/>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Branch <span class="req">*</span></label>
+          <select id="p_branch">
+            <option value="">Select branch…</option>
+            <option>Computer Science</option>
+            <option>Electronics</option>
+            <option>Mechanical</option>
+            <option>Civil Engineering</option>
+            <option>Information Tech</option>
+            <option>Chemical Engineering</option>
+            <option>Biotechnology</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group" style="max-width:160px;">
+        <label class="field-label">Year <span class="req">*</span></label>
+        <select id="p_year">
+          <option value="">Year…</option>
+          <option value="1">Year 1</option>
+          <option value="2">Year 2</option>
+          <option value="3">Year 3</option>
+          <option value="4">Year 4</option>
+          <option value="5">Year 5</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-blue" onclick="execPost()">▶ Run Request</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearFields('p')">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PATCH -->
+  <div class="card" id="patchStudent">
+    <div class="card-header" onclick="toggleCard('patchStudent')">
+      <div class="card-left">
+        <span class="method-badge PATCH">PATCH</span>
+        <span class="card-path">/students/<span style="color:var(--yellow);">:id</span></span>
+      </div>
+      <span class="card-desc">Update student details</span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <div class="field-group">
+        <label class="field-label">Student ID <span class="req">*</span></label>
+        <input type="text" id="pa_id" placeholder="e.g. s-001"/>
+      </div>
+      <div style="font-size:11px;color:var(--muted2);margin-bottom:14px;">Fill only the fields you want to update — all are optional.</div>
+      <div class="fields-row">
+        <div class="field-group">
+          <label class="field-label">Name</label>
+          <input type="text" id="pa_name" placeholder="New name…"/>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Branch</label>
+          <select id="pa_branch">
+            <option value="">Keep current…</option>
+            <option>Computer Science</option>
+            <option>Electronics</option>
+            <option>Mechanical</option>
+            <option>Civil Engineering</option>
+            <option>Information Tech</option>
+            <option>Chemical Engineering</option>
+            <option>Biotechnology</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group" style="max-width:160px;">
+        <label class="field-label">Year</label>
+        <select id="pa_year">
+          <option value="">Keep current…</option>
+          <option value="1">Year 1</option>
+          <option value="2">Year 2</option>
+          <option value="3">Year 3</option>
+          <option value="4">Year 4</option>
+          <option value="5">Year 5</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-yellow" onclick="execPatch()">▶ Run Request</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearFields('pa')">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE -->
+  <div class="card" id="deleteStudent">
+    <div class="card-header" onclick="toggleCard('deleteStudent')">
+      <div class="card-left">
+        <span class="method-badge DELETE">DELETE</span>
+        <span class="card-path">/students/<span style="color:var(--red);">:id</span></span>
+      </div>
+      <span class="card-desc">Remove a student</span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <div class="field-group">
+        <label class="field-label">Student ID <span class="req">*</span></label>
+        <input type="text" id="d_id" placeholder="e.g. s-001"/>
+        <div class="hint">⚠️ This action is permanent within the session.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="execDelete()">▶ Run Request</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── Terminal ──────────────────────────────── -->
+<div>
+  <div class="terminal">
+    <div class="terminal-topbar">
+      <div class="terminal-dots">
+        <div class="dot dot-r"></div>
+        <div class="dot dot-y"></div>
+        <div class="dot dot-g"></div>
+      </div>
+      <span class="terminal-title">RESPONSE TERMINAL</span>
+      <div class="terminal-actions">
+        <button class="btn btn-ghost btn-sm" onclick="clearTerminal()">Clear</button>
+      </div>
+    </div>
+    <div class="terminal-tabs">
+      <div class="tab active" onclick="switchTab('response',this)">Response</div>
+      <div class="tab" onclick="switchTab('history',this)">History</div>
+    </div>
+    <div class="terminal-body" id="responsePanel">
+      <div class="empty-terminal">
+        <div class="big-icon">⚡</div>
+        <p>Send a request to see<br/>live JSON output here.</p>
+      </div>
+    </div>
+    <div class="terminal-body" id="historyPanel" style="display:none;">
+      <div class="history-log" id="historyLog">
+        <div class="empty-terminal" style="padding:30px 10px;">
+          <p>No requests yet.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /layout -->
+</div><!-- /wrap -->
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let db = []; // Will be populated from server
+let reqCount = 0;
+let history = [];
+let activeTab = 'response';
+
+// ── Execute functions ─────────────────────────────────────────────────────────
+async function execGetAll(){
+  const b=v('ga_branch'),y=v('ga_year'),s=v('ga_search');
+  const params=[];
+  if(b)params.push(`branch=${encodeURIComponent(b)}`);
+  if(y)params.push(`year=${y}`);
+  if(s)params.push(`search=${encodeURIComponent(s)}`);
+  const qs=params.length?'?'+params.join('&'):'';
+  const url=`/students${qs}`;
+  const curl=`curl -X GET "http://localhost:<%= PORT %>${url}"`;
+
+  try {
+    const response = await fetch(url);
+    const body = await response.json();
+    renderResponse('GET', url, {status: response.status, body}, curl);
+    if(response.status === 200) refreshLive();
+  } catch(err) {
+    showNotif(err.message, 'error');
+  }
+}
+
+async function execGetOne(){
+  const id=v('gs_id');
+  if(!id){showNotif('Enter a Student ID','error');return;}
+  const url=`/students/${id}`;
+  const curl=`curl -X GET "http://localhost:<%= PORT %>${url}"`;
+  try {
+    const response = await fetch(url);
+    const body = await response.json();
+    renderResponse('GET', url, {status: response.status, body}, curl);
+  } catch(err) {
+    showNotif(err.message, 'error');
+  }
+}
+
+async function execPost(){
+  const name=v('p_name'),branch=v('p_branch'),year=v('p_year');
+  const reqBody={name,branch,year:year?parseInt(year):undefined};
+  const url='/students';
+  const curl=`curl -X POST "http://localhost:<%= PORT %>${url}" \n  -H "Content-Type: application/json" \n  -d '${JSON.stringify(reqBody)}'`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(reqBody)
+    });
+    const body = await response.json();
+    renderResponse('POST', url, {status: response.status, body}, curl);
+    if(response.status===201){refreshLive();showNotif('Student created!','success');}
+  } catch(err) {
+    showNotif(err.message, 'error');
+  }
+}
+
+async function execPatch(){
+  const id=v('pa_id');
+  if(!id){showNotif('Enter a Student ID','error');return;}
+  const reqBody={};
+  if(v('pa_name'))reqBody.name=v('pa_name');
+  if(v('pa_branch'))reqBody.branch=v('pa_branch');
+  if(v('pa_year'))reqBody.year=parseInt(v('pa_year'));
+  const url=`/students/${id}`;
+  const curl=`curl -X PATCH "http://localhost:<%= PORT %>${url}" \n  -H "Content-Type: application/json" \n  -d '${JSON.stringify(reqBody)}'`;
+  try {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(reqBody)
+    });
+    const body = await response.json();
+    renderResponse('PATCH', url, {status: response.status, body}, curl);
+    if(response.status===200){refreshLive();showNotif('Student updated!','success');}
+  } catch(err) {
+    showNotif(err.message, 'error');
+  }
+}
+
+async function execDelete(){
+  const id=v('d_id');
+  if(!id){showNotif('Enter a Student ID','error');return;}
+  const url=`/students/${id}`;
+  const curl=`curl -X DELETE "http://localhost:<%= PORT %>${url}"`;
+  
+  try {
+    const response = await fetch(url, {method: 'DELETE'});
+    const body = await response.json();
+    renderResponse('DELETE', url, {status: response.status, body}, curl);
+    if(response.status===200){refreshLive();showNotif('Student deleted','success');document.getElementById('d_id').value='';}
+  } catch(err) {
+    showNotif(err.message, 'error');
+  }
+}
+
+// ── Render response ───────────────────────────────────────────────────────────
+function renderResponse(method,url,res,curl){
+  reqCount++;
+  document.getElementById('statReqs').textContent=reqCount;
+  document.getElementById('statMethod').textContent=method;
+  document.getElementById('statCount').textContent=db.length;
+
+  const statusClass=res.status<300?'s2xx':res.status<500?'s4xx':'s5xx';
+  const methodColor={'GET':'var(--green)','POST':'var(--blue)','PATCH':'var(--yellow)','DELETE':'var(--red)'}[method]||'var(--text)';
+
+  const el=document.getElementById('responsePanel');
+  el.innerHTML=`
+    <div class="response-block">
+      <div class="loading-bar"></div>
+      <div class="res-meta">
+        <span class="status-chip ${statusClass}">${res.status} ${statusLabel(res.status)}</span>
+        <span style="color:${methodColor};font-size:12px;font-weight:700;">${method}</span>
+        <span class="req-line">${url}</span>
+      </div>
+      <div class="curl-box">$ ${curl}</div>
+      ${renderTable(method,res)}
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px;margin-top:14px;letter-spacing:1px;">JSON RESPONSE</div>
+      <div class="json-output">${syntaxHighlight(JSON.stringify(res.body,null,2))}</div>
+    </div>`;
+
+  history.unshift({method,url,status:res.status,time:new Date().toLocaleTimeString(),body:res.body});
+  if(history.length>20)history.pop();
+  renderHistory();
+}
+
+function renderTable(method,res){
+  if(method==='GET'&&res.body.data&&res.body.data.students){
+    const rows=res.body.data.students.map(s=>`
+      <tr>
+        <td><span class="id-chip">${s.id}</span></td>
+        <td>${s.name}</td>
+        <td style="color:var(--muted2)">${s.branch}</td>
+        <td><span class="year-chip">Year ${s.year}</span></td>
+      </tr>`).join('');
+    return`<div style="font-size:10px;color:var(--muted);margin-bottom:8px;letter-spacing:1px;">RESULT TABLE</div>
+    <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:4px;">
+      <table class="student-table">
+        <thead><tr><th>ID</th><th>Name</th><th>Branch</th><th>Year</th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:20px">No students found</td></tr>'}</tbody>
+      </table>
+    </div>`;
+  }
+  if(res.body.data&&res.body.data.student){
+    const s=res.body.data.student;
+    return`<div style="font-size:10px;color:var(--muted);margin-bottom:8px;letter-spacing:1px;">STUDENT RECORD</div>
+    <div style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:4px;">
+      <table class="student-table">
+        <thead><tr><th>ID</th><th>Name</th><th>Branch</th><th>Year</th></tr></thead>
+        <tbody><tr>
+          <td><span class="id-chip">${s.id}</span></td>
+          <td>${s.name}</td>
+          <td style="color:var(--muted2)">${s.branch}</td>
+          <td><span class="year-chip">Year ${s.year}</span></td>
+        </tr></tbody>
+      </table>
+    </div>`;
+  }
+  return '';
+}
+
+function renderHistory(){
+  const el=document.getElementById('historyLog');
+  if(!history.length){el.innerHTML='<div class="empty-terminal" style="padding:30px 10px;"><p>No requests yet.</p></div>';return;}
+  el.innerHTML=history.map((h,i)=>`
+    <div class="log-entry" onclick="replayHistory(${i})">
+      <span class="log-ts">${h.time}</span>
+      <span class="log-m ${h.method}">${h.method}</span>
+      <span class="log-p">${h.url}</span>
+      <span class="log-s" style="color:${h.status<300?'var(--green)':'var(--red)'}">${h.status}</span>
+    </div>`).join('');
+}
+
+function replayHistory(i){
+  const h=history[i];
+  const el=document.getElementById('responsePanel');
+  el.innerHTML=`<div class="response-block">
+    <div class="res-meta">
+      <span class="status-chip ${h.status<300?'s2xx':'s4xx'}">${h.status}</span>
+      <span style="color:var(--muted2);font-size:12px;">${h.method} ${h.url}</span>
+    </div>
+    <div class="json-output">${syntaxHighlight(JSON.stringify(h.body,null,2))}</div>
+  </div>`;
+  switchTab('response', document.querySelector('.tab'));
+}
+
+// ── Live student list ─────────────────────────────────────────────────────────
+async function refreshLive(){
+  try {
+    const response = await fetch('/students');
+    const body = await response.json();
+    if(body.status === 'success') {
+      db = body.data.students || [];
+      document.getElementById('statCount').textContent=db.length;
+      document.getElementById('liveCount').textContent=`${db.length} student${db.length!==1?'s':''}`;
+      const el=document.getElementById('liveList');
+      el.innerHTML=db.map(s=>`
+        <div class="sp-item" onclick="selectStudent('${s.id}')">
+          <span class="sp-id">${s.id}</span>
+          <span class="sp-name">${s.name}</span>
+          <span class="sp-branch">${s.branch}</span>
+          <span class="sp-year">Y${s.year}</span>
+        </div>`).join('');
+    }
+  } catch(e) {
+    console.error("Failed to fetch live students:", e);
+  }
+}
+function selectStudent(id){
+  document.getElementById('gs_id').value=id;
+  document.getElementById('pa_id').value=id;
+  document.getElementById('d_id').value=id;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function v(id){return document.getElementById(id).value.trim();}
+function toggleCard(id){
+  const c=document.getElementById(id);
+  c.classList.toggle('open');
+  document.querySelectorAll('.ep-item').forEach(i=>{
+    i.classList.toggle('active',i.dataset.target===id&&c.classList.contains('open'));
+  });
+}
+function clearFields(prefix){
+  document.querySelectorAll(`[id^="${prefix}_"]`).forEach(el=>{el.value='';});
+}
+function clearTerminal(){
+  document.getElementById('responsePanel').innerHTML='<div class="empty-terminal"><div class="big-icon">⚡</div><p>Send a request to see<br/>live JSON output here.</p></div>';
+}
+function switchTab(name,el){
+  activeTab=name;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  if(el)el.classList.add('active');
+  else document.querySelectorAll('.tab')[name==='response'?0:1].classList.add('active');
+  document.getElementById('responsePanel').style.display=name==='response'?'block':'none';
+  document.getElementById('historyPanel').style.display=name==='history'?'block':'none';
+}
+function statusLabel(c){return{200:'OK',201:'Created',400:'Bad Request',404:'Not Found',422:'Unprocessable',500:'Error'}[c]||'';}
+function syntaxHighlight(json){
+  return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|[{}\[\],:])/g,match=>{
+    if(/^"/.test(match)){
+      if(/:$/.test(match))return`<span class="j-key">${match}</span>`;
+      return`<span class="j-str">${match}</span>`;
+    }
+    if(/true|false/.test(match))return`<span class="j-bool">${match}</span>`;
+    if(/null/.test(match))return`<span class="j-null">${match}</span>`;
+    if(/[{}\[\]]/.test(match))return`<span class="j-op">${match}</span>`;
+    if(/,/.test(match))return`<span class="j-op">${match}</span>`;
+    return`<span class="j-num">${match}</span>`;
+  });
+}
+function showNotif(msg,type){
+  const old=document.querySelector('.notif');if(old)old.remove();
+  const n=document.createElement('div');
+  n.className=`notif notif-${type}`;
+  n.innerHTML=(type==='success'?'✓ ':'✗ ')+msg;
+  document.body.appendChild(n);
+  setTimeout(()=>n.remove(),2600);
+}
+
+// ── Sidebar click ─────────────────────────────────────────────────────────────
+document.querySelectorAll('.ep-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const t=item.dataset.target;
+    const card=document.getElementById(t);
+    if(!card.classList.contains('open'))card.classList.add('open');
+    card.scrollIntoView({behavior:'smooth',block:'start'});
+    document.querySelectorAll('.ep-item').forEach(i=>i.classList.remove('active'));
+    item.classList.add('active');
+  });
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+refreshLive();
+</script>
+</body>
+</html>
